@@ -2,9 +2,12 @@
 <html lang="id">
 <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
     <title>Pantau Hilal</title>
-    <link rel="icon" href="hilal.png" type="image/png" />
+    <meta name="description" content="Pantau posisi hilal, tanggal Hijriah, dan ISS secara langsung." />
+    <meta name="theme-color" content="#020205" />
+    <link rel="icon" href="icon.png" type="image/png" />
+    <link rel="apple-touch-icon" href="apple-touch-icon.png" />
     <style>
         :root {
             --cyan: #00e5ff;
@@ -14,103 +17,113 @@
             --text-main: #f0f0f0;
             --text-muted: #a0aab5;
             --font-ui: system-ui, -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
-            --font-mono: 'JetBrains Mono', 'Courier New', monospace;
+            --font-mono: ui-monospace, 'JetBrains Mono', 'Courier New', monospace;
+            --tepi: 1rem;
         }
 
-        * {
-            box-sizing: border-box;
-            margin: 0;
-            padding: 0;
-        }
+        * { box-sizing: border-box; margin: 0; padding: 0; }
+        [hidden] { display: none !important; }
 
-        body, html {
+        html, body {
             width: 100%;
             height: 100vh;
+            height: 100dvh;
             overflow: hidden;
+            overscroll-behavior: none;
             background-color: #020205;
             font-family: var(--font-ui);
             color: var(--text-main);
-            user-select: none;
             -webkit-tap-highlight-color: transparent;
+            -webkit-text-size-adjust: 100%;
         }
 
-        /* 3D Canvas */
-        #canvas-container {
+        button, select { font: inherit; color: inherit; }
+        a { color: inherit; }
+        :focus-visible { outline: 2px solid var(--cyan); outline-offset: 2px; }
+
+        /* --- Bumi 3D --- */
+        #canvas-container { position: fixed; inset: 0; overflow: hidden; z-index: 1; }
+        #canvas-container canvas { display: block; opacity: 0; transition: opacity 0.6s ease; touch-action: none; }
+        #canvas-container.siap canvas { opacity: 1; }
+        .label-layer { position: absolute !important; inset: 0; pointer-events: none; }
+        .country-label {
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 11px;
+            font-weight: 500;
+            letter-spacing: 0.5px;
+            text-shadow: 1px 1px 2px #000, -1px -1px 2px #000;
+            transition: opacity 0.2s ease;
+            pointer-events: none;
+            user-select: none;
+        }
+
+        #loader {
             position: absolute;
-            top: 0;
-            left: 0;
-            width: 100vw;
-            height: 100vh;
-            z-index: 1;
+            transform: translate(-50%, -50%);
+            left: 50%; top: 50%;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 14px;
+            width: min(260px, 80vw);
+            text-align: center;
+            font-size: 0.75rem;
+            line-height: 1.5;
+            color: var(--text-muted);
         }
+        .ring {
+            width: 44px; height: 44px;
+            border: 3px solid rgba(0, 229, 255, 0.1);
+            border-top-color: var(--cyan);
+            border-radius: 50%;
+            animation: spin 1s linear infinite;
+        }
+        @keyframes spin { to { transform: rotate(360deg); } }
 
-        /* UI Overlay */
+        /* --- Lapisan panel --- */
         #ui-layer {
-            position: absolute;
-            top: 0;
-            left: 0;
-            width: 100%;
-            height: 100%;
+            position: fixed;
+            inset: 0;
             z-index: 10;
             pointer-events: none;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
-            padding: 1rem;
+            gap: 12px;
+            padding:
+                max(var(--tepi), env(safe-area-inset-top))
+                max(var(--tepi), env(safe-area-inset-right))
+                max(var(--tepi), env(safe-area-inset-bottom))
+                max(var(--tepi), env(safe-area-inset-left));
         }
 
-        /* Header / Top Section */
-        .header-section {
-            display: flex;
-            justify-content: space-between;
-            align-items: flex-start;
-            pointer-events: auto;
-        }
-
-        .title-box {
+        .title-box, .panel, .tabs {
             background: var(--bg-panel);
             backdrop-filter: blur(10px);
             -webkit-backdrop-filter: blur(10px);
             border: 1px solid var(--border-panel);
-            padding: 10px 16px;
-            border-radius: 12px;
-            box-shadow: 0 4px 20px rgba(0,0,0,0.5);
-        }
-
-        .title-box h1 {
-            font-size: 1rem;
-            font-weight: 600;
-            letter-spacing: 0.5px;
-            margin-bottom: 4px;
-        }
-
-        .title-box p {
-            font-size: 0.75rem;
-            color: var(--text-muted);
-            font-family: var(--font-mono);
-        }
-
-        /* Panels Container */
-        .panels-container {
-            display: flex;
-            gap: 1rem;
-            justify-content: space-between;
-            align-items: flex-end;
-            width: 100%;
+            box-shadow: 0 4px 20px rgba(0, 0, 0, 0.5);
             pointer-events: auto;
         }
 
+        .title-box { align-self: flex-start; padding: 10px 16px; border-radius: 12px; }
+        .title-box h1 { font-size: 1rem; font-weight: 600; letter-spacing: 0.5px; margin-bottom: 4px; }
+        .title-box p { font-size: 0.75rem; color: var(--text-muted); font-family: var(--font-mono); font-variant-numeric: tabular-nums; }
+
+        .panels { display: flex; justify-content: space-between; align-items: flex-end; gap: 1rem; }
         .panel {
-            background: var(--bg-panel);
-            backdrop-filter: blur(10px);
-            -webkit-backdrop-filter: blur(10px);
-            border: 1px solid var(--border-panel);
+            width: 340px;
+            max-height: calc(100vh - 2rem);
+            max-height: calc(100dvh - 2rem);
+            overflow-y: auto;
+            overscroll-behavior: contain;
+            scrollbar-width: thin;
+            scrollbar-color: rgba(255, 255, 255, 0.2) transparent;
             border-radius: 16px;
             padding: 16px;
-            width: 320px;
-            box-shadow: 0 8px 32px rgba(0,0,0,0.5);
-            transition: transform 0.3s ease;
         }
+        #panel-iss { order: 1; width: 320px; }
+        #panel-hilal { order: 2; }
 
         .panel-header {
             display: flex;
@@ -118,678 +131,539 @@
             gap: 8px;
             margin-bottom: 12px;
             padding-bottom: 8px;
-            border-bottom: 1px solid rgba(255,255,255,0.05);
+            border-bottom: 1px solid rgba(255, 255, 255, 0.05);
         }
+        .dot { width: 8px; height: 8px; border-radius: 50%; background: currentColor; box-shadow: 0 0 8px currentColor; }
+        .panel-title { font-size: 0.85rem; font-weight: 600; text-transform: uppercase; letter-spacing: 1px; }
 
-        .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            box-shadow: 0 0 8px currentColor;
-        }
-
-        .panel-title {
-            font-size: 0.85rem;
-            font-weight: 600;
-            text-transform: uppercase;
-            letter-spacing: 1px;
-        }
-
-        /* Grid Data */
-        .data-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 12px;
-        }
-
-        .data-item {
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-        }
-
-        .data-label {
-            font-size: 0.65rem;
-            color: var(--text-muted);
-            text-transform: uppercase;
-            letter-spacing: 0.5px;
-        }
-
-        .data-value {
-            font-family: var(--font-mono);
-            font-size: 0.95rem;
-            font-weight: 500;
-        }
-
-        .data-unit {
-            font-size: 0.7rem;
-            color: var(--text-muted);
-        }
-
-        .full-width { grid-column: span 2; }
-
-        /* Specific Colors */
         .iss-theme { color: var(--cyan); }
         .hilal-theme { color: var(--amber); }
 
-        .date-text { font-size: 0.85rem; }
-        .status-badge {
-            display: inline-block;
-            padding: 4px 8px;
-            border-radius: 6px;
-            background: rgba(255,255,255,0.1);
-            font-size: 0.75rem;
-            margin-top: 4px;
-            font-weight: 600;
-        }
+        .data-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+        .data-grid.tiga { grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 12px; }
+        .data-item { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+        .data-label { font-size: 0.65rem; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.5px; }
+        .data-value { font-family: var(--font-mono); font-size: 0.95rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+        .data-unit { font-size: 0.7rem; color: var(--text-muted); }
 
-        /* 3D Labels */
-        .country-label {
-            color: rgba(255, 255, 255, 0.9);
-            font-family: var(--font-ui);
-            font-size: 11px;
-            font-weight: 500;
-            pointer-events: none;
-            text-shadow: 1px 1px 2px #000, -1px -1px 2px #000;
-            transition: opacity 0.2s ease;
-            letter-spacing: 0.5px;
-        }
+        .tgl { font-family: var(--font-mono); font-size: 0.85rem; line-height: 1.5; }
+        .tgl.hijri { font-size: 0.95rem; font-weight: 600; }
+        .tgl.hijri { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; column-gap: 12px; }
+        .arab { font-family: 'Noto Naskh Arabic', 'Geeza Pro', 'Traditional Arabic', 'Times New Roman', serif; font-size: 1.25em; font-weight: 400; line-height: 1.6; }
+        .kecil { font-size: 0.72rem; line-height: 1.5; color: var(--text-muted); }
+        .kecil b { color: var(--text-main); font-weight: 600; }
 
-        /* Loader */
-        #loader {
-            position: fixed;
-            top: 0; left: 0; right: 0; bottom: 0;
-            background: #020205;
-            z-index: 50;
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            transition: opacity 0.6s ease;
-        }
-        
-        .loader-content {
-            position: relative;
-            display: flex;
-            justify-content: center;
-            align-items: center;
-            margin-bottom: 20px;
-        }
-
-        .ring {
-            width: 76px; height: 76px;
-            border: 3px solid rgba(0, 229, 255, 0.1);
-            border-top: 3px solid var(--cyan);
-            border-radius: 50%;
-            animation: spin 1s linear infinite;
-        }
-
-        .progress-text {
-            position: absolute;
-            font-family: var(--font-mono);
-            font-size: 1.15rem;
-            font-weight: bold;
-            color: var(--text-main);
-            letter-spacing: 0.5px;
-        }
-
-        .loader-text {
+        .bagian { margin-top: 12px; padding-top: 12px; border-top: 1px solid rgba(255, 255, 255, 0.08); }
+        .baris { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+        .lokasi {
+            max-width: 60%;
+            min-height: 34px;
+            padding: 5px 8px;
             font-size: 0.8rem;
-            letter-spacing: 2px;
-            color: var(--cyan);
-            animation: pulse 1.5s infinite;
+            background: #1b222a;
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+        }
+        .bagian .data-grid { margin-top: 10px; }
+        .kabar { margin-top: 10px; color: var(--amber); }
+
+        .tabs { display: none; }
+
+        /* --- HP & tablet tegak --- */
+        @media (max-width: 820px), (max-height: 600px) {
+            :root { --tepi: 10px; }
+            /* Blur di atas kanvas yang bergerak berat untuk HP, jadi dimatikan. */
+            .title-box, .panel, .tabs { background: rgba(13, 18, 23, 0.9); backdrop-filter: none; -webkit-backdrop-filter: none; }
+            .title-box { align-self: stretch; text-align: center; padding: 7px 12px; }
+            .title-box h1 { font-size: 0.9rem; margin-bottom: 2px; }
+            .title-box p { font-size: 0.7rem; }
+
+            .dock { width: 100%; max-width: 560px; margin: 0 auto; }
+            .tabs { display: flex; gap: 4px; padding: 4px; border-radius: 12px; margin-bottom: 6px; }
+            .tabs button {
+                flex: 1;
+                min-height: 40px;
+                border: 0;
+                border-radius: 9px;
+                background: transparent;
+                color: var(--text-muted);
+                font-size: 0.8rem;
+                font-weight: 600;
+                cursor: pointer;
+            }
+            .tabs button[aria-selected="true"] { background: rgba(255, 255, 255, 0.1); color: var(--text-main); }
+            .tabs #lipat { flex: 0 0 44px; }
+            .tabs #lipat svg { display: block; margin: auto; transition: transform 0.2s ease; }
+            .dock.lipat #lipat svg { transform: rotate(180deg); }
+            .dock.lipat .tabs { margin-bottom: 0; }
+            .dock.lipat .panels { display: none; }
+
+            .panels { display: block; }
+            .panel, #panel-iss { width: 100%; padding: 12px 14px; border-radius: 14px; max-height: 54vh; max-height: 54dvh; }
+            .panel:not(.aktif) { display: none; }
+            .panel-header { display: none; }
+            .lokasi { font-size: 16px; min-height: 40px; } /* 16px: iPhone tidak zoom otomatis */
         }
 
-        /* Animations */
-        @keyframes spin { 100% { transform: rotate(360deg); } }
-        @keyframes pulse { 50% { opacity: 0.5; } }
-
-        /* --- RESPONSIVE MOBILE FIX --- */
-        @media (max-width: 768px) {
-            #ui-layer {
-                padding: 12px;
-            }
-            
-            .title-box {
-                width: 100%;
-                text-align: center;
-                padding: 8px 12px;
-            }
-            
-            .title-box h1 { font-size: 0.9rem; }
-            
-            .panels-container {
-                flex-direction: row;
-                overflow-x: auto;
-                scroll-snap-type: x mandatory;
-                gap: 12px;
-                padding-bottom: 8px; /* For scrollbar */
-                /* Hiding scrollbar for cleaner look */
-                -ms-overflow-style: none; 
-                scrollbar-width: none; 
-            }
-            .panels-container::-webkit-scrollbar { display: none; }
-            
-            .panel {
-                min-width: 85vw; /* Almost full width on mobile */
-                scroll-snap-align: center;
-                padding: 14px;
-                background: rgba(15, 20, 25, 0.8); /* Slightly darker for readability */
-            }
-
-            .data-grid { gap: 10px; }
+        /* --- HP sangat kecil --- */
+        @media (max-width: 340px) {
             .data-value { font-size: 0.85rem; }
-            .panel-header { margin-bottom: 10px; padding-bottom: 6px; }
+            .panel, #panel-iss { padding: 10px; }
         }
-        
-        /* Landscape Mobile */
-        @media (max-height: 500px) and (orientation: landscape) {
-            #ui-layer { flex-direction: row; padding: 10px; }
-            .header-section { width: auto; }
-            .panels-container { 
-                flex-direction: column; 
-                width: 280px; 
-                overflow-y: auto; 
-                justify-content: flex-start;
-                gap: 8px;
-            }
-            .panel { width: 100%; min-width: unset; padding: 10px; }
+
+        /* --- HP rebah --- */
+        @media (max-height: 600px) and (orientation: landscape) {
+            #ui-layer { flex-direction: row; align-items: stretch; }
+            .title-box { align-self: flex-start; text-align: left; }
+            .dock { width: min(46vw, 350px); margin: 0; display: flex; flex-direction: column; justify-content: flex-end; min-height: 0; }
+            .panels { min-height: 0; display: flex; flex-direction: column; }
+            .panel, #panel-iss { max-height: 100%; min-height: 0; }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            .ring { animation-duration: 3s; }
+            #canvas-container canvas { transition: none; }
         }
     </style>
-
-    <!-- Import Map Three.js -->
-    <script type="importmap">
-        {
-            "imports": {
-                "three": "https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.module.js",
-                "three/addons/": "https://cdn.jsdelivr.net/npm/three@0.160.0/examples/jsm/"
-            }
-        }
-    </script>
 </head>
 <body>
-
-    <!-- Loader -->
-    <div id="loader">
-        <div class="loader-content">
-            <div class="ring"></div>
-            <div class="progress-text" id="loading-percent">0%</div>
-        </div>
-        <div class="loader-text" id="loading-status">MEMUAT ASET 3D...</div>
+    <div id="canvas-container">
+        <div id="loader"><div class="ring"></div><span id="loader-teks">Memuat bumi 3D...</span></div>
     </div>
 
-    <!-- UI Layer -->
     <div id="ui-layer">
-        
-        <!-- Header -->
-        <div class="header-section">
-            <div class="title-box">
-                <h1>Pantau Hilal 👀</h1>
-                <p id="ui-time">--:--:-- UTC</p>
-            </div>
-        </div>
+        <header class="title-box" id="judul">
+            <h1>Pantau Hilal 👀</h1>
+            <p id="ui-time">--:--:--</p>
+        </header>
 
-        <!-- Panels Container -->
-        <div class="panels-container">
-            
-            <!-- Panel ISS -->
-            <div class="panel">
-                <div class="panel-header iss-theme">
-                    <div class="dot" style="background: var(--cyan);"></div>
-                    <span class="panel-title">Telemetri ISS</span>
-                </div>
-                <div class="data-grid">
-                    <div class="data-item">
-                        <span class="data-label">Garis Lintang</span>
-                        <span class="data-value iss-theme" id="ui-lat">--.----°</span>
-                    </div>
-                    <div class="data-item">
-                        <span class="data-label">Garis Bujur</span>
-                        <span class="data-value iss-theme" id="ui-lon">--.----°</span>
-                    </div>
-                    <div class="data-item">
-                        <span class="data-label">Kecepatan</span>
-                        <span class="data-value" id="ui-vel">-- <span class="data-unit">km/h</span></span>
-                    </div>
-                    <div class="data-item">
-                        <span class="data-label">Ketinggian</span>
-                        <span class="data-value" id="ui-alt">-- <span class="data-unit">km</span></span>
-                    </div>
-                </div>
+        <main class="dock" id="dock">
+            <div class="tabs" role="tablist" aria-label="Pilih panel">
+                <button type="button" role="tab" id="tab-hilal" aria-controls="panel-hilal" aria-selected="true">Hilal</button>
+                <button type="button" role="tab" id="tab-iss" aria-controls="panel-iss" aria-selected="false">ISS</button>
+                <button type="button" id="lipat" aria-label="Sembunyikan panel" aria-expanded="true">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6" /></svg>
+                </button>
             </div>
 
-            <!-- Panel Hilal -->
-            <div class="panel">
-                <div class="panel-header hilal-theme">
-                    <div class="dot" style="background: var(--amber);"></div>
-                    <span class="panel-title">Sistem Hilal & Waktu</span>
-                </div>
-                <div class="data-grid">
-                    <div class="data-item full-width">
-                        <span class="data-value date-text" id="ui-date-masehi">Memuat...</span>
-                        <span class="data-value date-text hilal-theme" id="ui-date-hijriah" style="margin-top:2px;">Memuat...</span>
+            <div class="panels">
+                <!-- Panel Hilal -->
+                <section class="panel aktif" id="panel-hilal" aria-labelledby="tab-hilal">
+                    <div class="panel-header hilal-theme">
+                        <div class="dot"></div>
+                        <h2 class="panel-title">Sistem Hilal &amp; Waktu</h2>
                     </div>
-                    <div class="data-item">
-                        <span class="data-label">Umur Bulan</span>
-                        <span class="data-value" id="ui-moon-age">--.- <span class="data-unit">Hari</span></span>
-                    </div>
-                    <div class="data-item">
-                        <span class="data-label">Iluminasi</span>
-                        <span class="data-value" id="ui-moon-phase">--.- <span class="data-unit">%</span></span>
-                    </div>
-                    <div class="data-item full-width">
-                        <span class="data-label">Sudut Elongasi</span>
-                        <span class="data-value" id="ui-moon-el">--.-°</span>
-                    </div>
-                    <div class="data-item full-width">
-                        <span class="data-label">Status Rukyatul Hilal</span>
-                        <div class="status-badge" id="ui-hilal-status">Menganalisis...</div>
-                    </div>
-                </div>
-            </div>
 
-        </div>
+                    <p class="tgl" id="ui-date-masehi">Memuat...</p>
+                    <p class="tgl hijri hilal-theme"><span id="ui-date-hijriah">Memuat...</span> <span class="arab" id="ui-bulan-arab" lang="ar" dir="rtl"></span></p>
+                    <p class="kecil" id="ui-bulan-depan"></p>
+
+                    <div class="data-grid tiga">
+                        <div class="data-item">
+                            <span class="data-label">Umur Bulan</span>
+                            <span class="data-value"><span id="ui-moon-age">--</span> <span class="data-unit">hari</span></span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">Iluminasi</span>
+                            <span class="data-value"><span id="ui-moon-phase">--</span> <span class="data-unit">%</span></span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">Elongasi</span>
+                            <span class="data-value" id="ui-moon-el">--°</span>
+                        </div>
+                    </div>
+
+                    <div class="bagian">
+                        <div class="baris">
+                            <label class="data-label" for="lokasi">Rukyat dari</label>
+                            <select class="lokasi" id="lokasi"></select>
+                        </div>
+                        <p class="kecil" id="ui-rukyat" role="status">Menghitung...</p>
+                        <div class="data-grid">
+                            <div class="data-item">
+                                <span class="data-label">Tinggi hilal</span>
+                                <span class="data-value hilal-theme" id="ui-tinggi">--°</span>
+                            </div>
+                            <div class="data-item">
+                                <span class="data-label">Elongasi hilal</span>
+                                <span class="data-value hilal-theme" id="ui-elong-maghrib">--°</span>
+                            </div>
+                        </div>
+                    </div>
+                </section>
+
+                <!-- Panel ISS -->
+                <section class="panel" id="panel-iss" aria-labelledby="tab-iss">
+                    <div class="panel-header iss-theme">
+                        <div class="dot"></div>
+                        <h2 class="panel-title">Telemetri ISS</h2>
+                    </div>
+                    <div class="data-grid">
+                        <div class="data-item">
+                            <span class="data-label">Garis Lintang</span>
+                            <span class="data-value iss-theme" id="ui-lat">--°</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">Garis Bujur</span>
+                            <span class="data-value iss-theme" id="ui-lon">--°</span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">Kecepatan</span>
+                            <span class="data-value"><span id="ui-vel">--</span> <span class="data-unit">km/jam</span></span>
+                        </div>
+                        <div class="data-item">
+                            <span class="data-label">Ketinggian</span>
+                            <span class="data-value"><span id="ui-alt">--</span> <span class="data-unit">km</span></span>
+                        </div>
+                    </div>
+                    <p class="kecil kabar" id="ui-iss-kabar" role="status" hidden></p>
+                </section>
+            </div>
+        </main>
     </div>
 
-    <!-- 3D Canvas -->
-    <div id="canvas-container"></div>
+    <script src="lib/hijriah.js"></script>
+    <script src="lib/astronomy.min.js"></script>
+    <script>
+    (() => {
+        'use strict';
+        const A = window.Astronomy;
+        const el = id => document.getElementById(id);
+        const JAM = 3600000, HARI = 86400000;
 
-    <script type="module">
-        import * as THREE from 'three';
-        import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
-        import { CSS2DRenderer, CSS2DObject } from 'three/addons/renderers/CSS2DRenderer.js';
+        // Hanya menulis ke halaman kalau teksnya memang berubah.
+        const tulis = (id, teks) => { const e = el(id); if (e.textContent !== teks) e.textContent = teks; };
 
-        // --- DOM Elements ---
-        const el = (id) => document.getElementById(id);
-        const uiTime = el('ui-time'), uiLat = el('ui-lat'), uiLon = el('ui-lon'), uiVel = el('ui-vel'), uiAlt = el('ui-alt');
-        const uiDateMasehi = el('ui-date-masehi'), uiDateHijriah = el('ui-date-hijriah');
-        const uiMoonAge = el('ui-moon-age'), uiMoonPhase = el('ui-moon-phase'), uiMoonEl = el('ui-moon-el'), uiHilalStatus = el('ui-hilal-status');
-        const loader = el('loader'), loadingStatus = el('loading-status'), loadingPercent = el('loading-percent');
-
-        // --- Config ---
-        const R_EARTH = 10;
-        const ISS_SCALE = 1.05;
-        const R_MOON_ORBIT = 35;
+        // ---------------------------------------------------------------
+        // Konfigurasi
+        // ---------------------------------------------------------------
         const API_ISS = 'https://api.wheretheiss.at/v1/satellites/25544';
-        const isMobile = window.innerWidth <= 768;
-
-        // --- Islamic Months ---
-        const MONTHS_HIJRI = [
-            { id: 'Muharram', ar: 'محرم' }, { id: 'Safar', ar: 'صفر' }, { id: 'Rabiul Awal', ar: 'ربيع الأول' },
-            { id: 'Rabiul Akhir', ar: 'ربيع الآخر' }, { id: 'Jumadil Awal', ar: 'جمادى الأولى' }, { id: 'Jumadil Akhir', ar: 'جمادى الآخرة' },
-            { id: 'Rajab', ar: 'رجب' }, { id: 'Sya\'ban', ar: 'شعبان' }, { id: 'Ramadan', ar: 'رمضان' },
-            { id: 'Syawal', ar: 'شوال' }, { id: 'Dzulqa\'dah', ar: 'ذو القعدة' }, { id: 'Dzulhijjah', ar: 'ذو الحجة' }
+        const WIB = ['Asia/Jakarta', 'WIB'], WITA = ['Asia/Makassar', 'WITA'], WIT = ['Asia/Jayapura', 'WIT'];
+        const KOTA = [
+            ['Mataram', -8.583, 116.117, WITA], ['Sabang', 5.894, 95.319, WIB], ['Banda Aceh', 5.548, 95.324, WIB],
+            ['Medan', 3.595, 98.672, WIB], ['Padang', -0.947, 100.417, WIB], ['Pekanbaru', 0.507, 101.448, WIB],
+            ['Palembang', -2.976, 104.775, WIB], ['Bengkulu', -3.8, 102.266, WIB], ['Jakarta', -6.209, 106.846, WIB],
+            ['Pelabuhan Ratu', -6.988, 106.551, WIB], ['Bandung', -6.917, 107.619, WIB], ['Yogyakarta', -7.796, 110.37, WIB],
+            ['Surabaya', -7.257, 112.752, WIB], ['Pontianak', -0.026, 109.343, WIB], ['Banjarmasin', -3.317, 114.591, WITA],
+            ['Balikpapan', -1.265, 116.831, WITA], ['Denpasar', -8.65, 115.217, WITA], ['Makassar', -5.148, 119.432, WITA],
+            ['Manado', 1.475, 124.842, WITA], ['Kupang', -10.178, 123.607, WITA], ['Ambon', -3.695, 128.181, WIT],
+            ['Jayapura', -2.533, 140.717, WIT], ['Merauke', -8.499, 140.404, WIT]
+        ].map(([nama, lat, lon, [tz, zona]]) => ({ nama, lat, lon, tz, zona, obs: new A.Observer(lat, lon, 0) }));
+        const BULAN_HIJRI = [
+            ['Muharam', 'مُحَرَّم'], ['Safar', 'صَفَر'], ['Rabiulawal', 'رَبِيعُ الْأَوَّل'], ['Rabiulakhir', 'رَبِيعُ الْآخِر'],
+            ['Jumadilawal', 'جُمَادَى الْأُولَى'], ['Jumadilakhir', 'جُمَادَى الْآخِرَة'], ['Rajab', 'رَجَب'], ['Syakban', 'شَعْبَان'],
+            ['Ramadan', 'رَمَضَان'], ['Syawal', 'شَوَّال'], ['Zulkaidah', 'ذُو الْقَعْدَة'], ['Zulhijah', 'ذُو الْحِجَّة']
         ];
 
-        // --- Global Vars ---
-        let scene, camera, renderer, labelRenderer, controls;
-        let earth, clouds, moon, issGroup, sunLight, sunGlow;
-        let trailLine, trailPos = [];
-        let labels = [];
-        let issTarget = new THREE.Vector3();
-        let initialized = false;
+        let lokasi = KOTA[0], bumi = null;
 
-        // Reduced country list for performance
-        const COUNTRIES = [
-            { name: "Indonesia", lat: -0.789, lon: 113.921 }, { name: "Jepang", lat: 36.204, lon: 138.252 },
-            { name: "Australia", lat: -25.274, lon: 133.775 }, { name: "USA", lat: 37.090, lon: -95.712 },
-            { name: "Inggris", lat: 55.378, lon: -3.435 }, { name: "Rusia", lat: 61.524, lon: 105.318 },
-            { name: "Cina", lat: 35.861, lon: 104.195 }, { name: "India", lat: 20.593, lon: 78.962 },
-            { name: "Arab Saudi", lat: 23.885, lon: 45.079 }, { name: "Mesir", lat: 26.820, lon: 30.802 },
-            { name: "Brasil", lat: -14.235, lon: -51.925 }, { name: "Afsel", lat: -30.559, lon: 22.937 }
-        ];
-
-        // Texture Base
-        const TEX_URL = 'https://raw.githubusercontent.com/mrdoob/three.js/master/examples/textures/planets/';
-
-        // --- Math Helpers ---
-        const latLonToVec = (lat, lon, radius) => {
-            const phi = (90 - lat) * (Math.PI / 180);
-            const theta = lon * (Math.PI / 180);
-            return new THREE.Vector3(
-                radius * Math.sin(phi) * Math.cos(theta),
-                radius * Math.cos(phi),
-                -radius * Math.sin(phi) * Math.sin(theta)
-            );
+        // ---------------------------------------------------------------
+        // Format angka dan waktu
+        // ---------------------------------------------------------------
+        const angka = (v, d) => v.toLocaleString('id-ID', { minimumFractionDigits: d, maximumFractionDigits: d }).replace('-', '−');
+        const cacheFmt = {};
+        const fmt = (tz, opsi, lokal = 'id-ID') => {
+            const k = lokal + tz + JSON.stringify(opsi);
+            return cacheFmt[k] || (cacheFmt[k] = new Intl.DateTimeFormat(lokal, { ...opsi, timeZone: tz }));
         };
-
-        const createGlowTexture = (r, g, b, a) => {
-            const canvas = document.createElement('canvas');
-            canvas.width = 64; canvas.height = 64;
-            const ctx = canvas.getContext('2d');
-            const grad = ctx.createRadialGradient(32, 32, 0, 32, 32, 32);
-            grad.addColorStop(0, `rgba(${r},${g},${b},${a})`);
-            grad.addColorStop(0.3, `rgba(${r},${g},${b},${a * 0.5})`);
-            grad.addColorStop(1, `rgba(${r},${g},${b},0)`);
-            ctx.fillStyle = grad;
-            ctx.fillRect(0, 0, 64, 64);
-            return new THREE.CanvasTexture(canvas);
+        const tglPanjang = (d, tz) => fmt(tz, { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(d);
+        const jamMenit = (d, tz) => fmt(tz, { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(d);
+        const isoLokal = (d, tz) => {
+            const p = {};
+            fmt(tz, { year: 'numeric', month: '2-digit', day: '2-digit' }, 'en-US').formatToParts(d).forEach(x => { p[x.type] = x.value; });
+            return `${p.year}-${p.month}-${p.day}`;
         };
+        const tambahHari = (iso, n) => new Date(Date.parse(iso) + n * HARI).toISOString().slice(0, 10);
 
-        // --- Islamic Calendar Logic ---
-        function getIslamicDate(now) {
-            try {
-                const parts = new Intl.DateTimeFormat('en', { calendar: 'islamic', day: 'numeric', month: 'numeric', year: 'numeric' }).formatToParts(now);
-                let d, m, y;
-                parts.forEach(p => {
-                    if(p.type === 'day') d = parseInt(p.value);
-                    else if(p.type === 'month') m = parseInt(p.value);
-                    else if(p.type === 'year') y = parseInt(p.value);
-                });
-                if (m && d && y) return { day: d, month: MONTHS_HIJRI[m - 1], year: y };
-            } catch (e) {}
-            return { day: 1, month: MONTHS_HIJRI[0], year: 1445 }; // Fallback dummy
-        }
+        // ---------------------------------------------------------------
+        // Kalender Hijriah (tabel, lihat lib/hijriah.js)
+        // ---------------------------------------------------------------
+        const AWAL_BULAN = Object.keys(window.HIJRIAH).map(Number).sort((a, b) => a - b)
+            .flatMap(th => window.HIJRIAH[th].map((iso, i) => ({ iso, bulan: i, tahun: th })));
 
-        function updateUI() {
-            const now = new Date();
-            uiTime.innerText = now.toISOString().replace('T', ' ').slice(0, 19) + ' UTC';
-            
-            // Format Masehi
-            uiDateMasehi.innerText = new Intl.DateTimeFormat('id-ID', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }).format(now);
-            
-            // Format Hijriah
-            const hijri = getIslamicDate(now);
-            uiDateHijriah.innerText = `${hijri.day} ${hijri.month.id} (${hijri.month.ar}) ${hijri.year} H`;
-        }
-
-        // --- Initialize 3D ---
-        function init() {
-            const container = el('canvas-container');
-            const w = window.innerWidth, h = window.innerHeight;
-
-            scene = new THREE.Scene();
-            camera = new THREE.PerspectiveCamera(45, w / h, 0.1, 1000);
-            camera.position.set(0, 10, 35);
-
-            // Fast Renderer settings
-            renderer = new THREE.WebGLRenderer({ antialias: !isMobile, powerPreference: "high-performance" });
-            renderer.setSize(w, h);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, isMobile ? 1.5 : 2));
-            renderer.toneMapping = THREE.ACESFilmicToneMapping;
-            renderer.toneMappingExposure = 1.1;
-            container.appendChild(renderer.domElement);
-
-            labelRenderer = new CSS2DRenderer();
-            labelRenderer.setSize(w, h);
-            labelRenderer.domElement.style.position = 'absolute';
-            labelRenderer.domElement.style.top = '0';
-            labelRenderer.domElement.style.pointerEvents = 'none';
-            container.appendChild(labelRenderer.domElement);
-
-            controls = new OrbitControls(camera, renderer.domElement);
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.05;
-            controls.minDistance = R_EARTH + 1.5;
-            controls.maxDistance = 100;
-            controls.enablePan = false;
-
-            loadAssets();
-            window.addEventListener('resize', onWindowResize);
-            setInterval(updateUI, 1000);
-            updateUI();
-        }
-
-        function loadAssets() {
-            const manager = new THREE.LoadingManager();
-            const texLoader = new THREE.TextureLoader(manager);
-            const textures = {};
-
-            let targetProgress = 0;
-            let currentProgress = 0;
-
-            manager.onProgress = (_, loaded, total) => {
-                targetProgress = (loaded / total) * 100;
-            };
-
-            manager.onLoad = () => {
-                targetProgress = 100;
-            };
-
-            // Animasi Loading Persentase (Mulus/Smooth Easing)
-            const loaderInterval = setInterval(() => {
-                // Pergerakan angka perlahan menuju target sebenarnya
-                currentProgress += (targetProgress - currentProgress) * 0.1;
-                
-                // Jika unduhan tersendat/nunggu koneksi, kita majukan pelan-pelan (mentok 95%)
-                if (targetProgress < 100 && (targetProgress - currentProgress) < 1) {
-                    targetProgress += 0.4;
-                    if (targetProgress > 95) targetProgress = 95;
-                }
-
-                // Bulatkan penuh saat mendekati 100
-                if (currentProgress > 99.5) currentProgress = 100;
-
-                loadingPercent.innerText = Math.floor(currentProgress) + '%';
-
-                // Setelah menyentuh angka 100%
-                if (currentProgress === 100) {
-                    clearInterval(loaderInterval);
-                    loadingStatus.innerText = 'MEMULAI SISTEM...';
-                    
-                    buildUniverse(textures);
-                    fetchISS();
-                    setInterval(fetchISS, 5000);
-
-                    setTimeout(() => {
-                        loader.style.opacity = '0';
-                        setTimeout(() => loader.style.display = 'none', 600);
-                        initialized = true;
-                        animate();
-                    }, 500);
-                }
-            }, 25); // refresh rate persentase
-
-            textures.earth = texLoader.load(TEX_URL + 'earth_atmos_2048.jpg');
-            textures.bump = texLoader.load(TEX_URL + 'earth_specular_2048.jpg');
-            textures.clouds = texLoader.load(TEX_URL + 'earth_clouds_1024.png');
-            textures.moon = texLoader.load(TEX_URL + 'moon_1024.jpg');
-        }
-
-        function buildUniverse(tex) {
-            scene.add(new THREE.AmbientLight(0x222233, 0.4));
-
-            sunLight = new THREE.DirectionalLight(0xffffff, 2.5);
-            scene.add(sunLight);
-
-            const sunGlowTex = createGlowTexture(255, 240, 220, 1);
-            const sunMat = new THREE.SpriteMaterial({ map: sunGlowTex, blending: THREE.AdditiveBlending, depthWrite: false });
-            sunGlow = new THREE.Sprite(sunMat);
-            sunGlow.scale.set(60, 60, 1);
-            scene.add(sunGlow);
-
-            const earthMat = new THREE.MeshStandardMaterial({
-                map: tex.earth,
-                roughnessMap: tex.bump,
-                roughness: 0.7,
-                metalness: 0.1
-            });
-            earth = new THREE.Mesh(new THREE.SphereGeometry(R_EARTH, 48, 48), earthMat);
-            scene.add(earth);
-
-            const cloudMat = new THREE.MeshStandardMaterial({
-                map: tex.clouds, transparent: true, opacity: 0.6,
-                blending: THREE.AdditiveBlending, depthWrite: false
-            });
-            clouds = new THREE.Mesh(new THREE.SphereGeometry(R_EARTH + 0.15, 48, 48), cloudMat);
-            earth.add(clouds);
-
-            const atmosMat = new THREE.MeshBasicMaterial({
-                color: 0x00aaff, transparent: true, opacity: 0.15,
-                blending: THREE.AdditiveBlending, side: THREE.BackSide
-            });
-            const atmosphere = new THREE.Mesh(new THREE.SphereGeometry(R_EARTH + 0.4, 32, 32), atmosMat);
-            earth.add(atmosphere);
-
-            moon = new THREE.Mesh(
-                new THREE.SphereGeometry(R_EARTH * 0.27, 32, 32),
-                new THREE.MeshStandardMaterial({ map: tex.moon, roughness: 1, metalness: 0 })
-            );
-            scene.add(moon);
-
-            createStars(isMobile ? 1000 : 2000);
-            createLabels();
-            createISS();
-
-            const trailMat = new THREE.LineBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.5 });
-            trailLine = new THREE.Line(new THREE.BufferGeometry(), trailMat);
-            scene.add(trailLine);
-        }
-
-        function createStars(count) {
-            const geo = new THREE.BufferGeometry();
-            const pos = new Float32Array(count * 3);
-            for(let i=0; i<count*3; i+=3) {
-                const r = R_EARTH + 50 + Math.random() * 150;
-                const theta = 2 * Math.PI * Math.random();
-                const phi = Math.acos(2 * Math.random() - 1);
-                pos[i] = r * Math.sin(phi) * Math.cos(theta);
-                pos[i+1] = r * Math.sin(phi) * Math.sin(theta);
-                pos[i+2] = r * Math.cos(phi);
+        function hijriah(iso) {
+            if (iso >= AWAL_BULAN[0].iso && iso < window.HIJRIAH_AKHIR) {
+                let i = AWAL_BULAN.length - 1;
+                while (AWAL_BULAN[i].iso > iso) i--;
+                const b = AWAL_BULAN[i];
+                return { hari: Math.round((Date.parse(iso) - Date.parse(b.iso)) / HARI) + 1, bulan: b.bulan, tahun: b.tahun, berikut: AWAL_BULAN[i + 1] };
             }
-            geo.setAttribute('position', new THREE.BufferAttribute(pos, 3));
-            const mat = new THREE.PointsMaterial({ color: 0xffffff, size: 0.2, transparent: true, opacity: 0.7 });
-            scene.add(new THREE.Points(geo, mat));
-        }
-
-        function createLabels() {
-            COUNTRIES.forEach(c => {
-                const div = document.createElement('div');
-                div.className = 'country-label';
-                div.textContent = c.name;
-                const label = new CSS2DObject(div);
-                const pos = latLonToVec(c.lat, c.lon, R_EARTH + 0.2);
-                label.position.copy(pos);
-                earth.add(label);
-                labels.push({ obj: label, pos: pos, el: div });
-            });
-        }
-
-        function createISS() {
-            issGroup = new THREE.Group();
-            
-            const core = new THREE.Mesh(
-                new THREE.BoxGeometry(0.3, 0.1, 0.1),
-                new THREE.MeshStandardMaterial({ color: 0xffffff })
-            );
-            
-            const panelMat = new THREE.MeshStandardMaterial({ color: 0x112244, metalness: 0.8, roughness: 0.2 });
-            const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.3), panelMat); p1.position.x = 0.6;
-            const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.02, 0.3), panelMat); p2.position.x = -0.6;
-            
-            const glowTex = createGlowTexture(0, 229, 255, 1);
-            const glowMat = new THREE.SpriteMaterial({ map: glowTex, blending: THREE.AdditiveBlending, depthWrite: false });
-            const issGlow = new THREE.Sprite(glowMat);
-            issGlow.scale.set(1.5, 1.5, 1);
-            
-            issGroup.add(core, p1, p2, issGlow);
-            scene.add(issGroup);
-        }
-
-        async function fetchISS() {
+            // Di luar rentang tabel: kalender bawaan browser, ditandai sebagai perkiraan.
             try {
-                const res = await fetch(API_ISS);
+                const p = {};
+                new Intl.DateTimeFormat('en-US-u-ca-islamic-umalqura', { day: 'numeric', month: 'numeric', year: 'numeric', timeZone: 'UTC' })
+                    .formatToParts(new Date(iso)).forEach(x => { p[x.type] = parseInt(x.value, 10); });
+                if (p.day && p.month && p.year) return { hari: p.day, bulan: p.month - 1, tahun: p.year, perkiraan: true };
+            } catch (e) { /* tidak didukung */ }
+            return null;
+        }
+
+        // ---------------------------------------------------------------
+        // Hisab hilal
+        // ---------------------------------------------------------------
+        const ijtimakSetelah = d => A.SearchMoonPhase(0, d, 40).date;
+
+        function ijtimakTerakhir(now) {
+            let t = ijtimakSetelah(new Date(now - 31 * HARI));
+            for (;;) {
+                const n = ijtimakSetelah(new Date(+t + 20 * HARI));
+                if (n > now) return { lalu: t, depan: n };
+                t = n;
+            }
+        }
+
+        /** Waktu Maghrib pada tanggal lokal tertentu (null bila matahari tidak terbenam). */
+        function maghrib(iso, lok) {
+            const siang = new Date(Date.parse(iso) + 12 * JAM - lok.lon / 15 * JAM);
+            const s = A.SearchRiseSet('Sun', lok.obs, -1, siang, 1);
+            return s && s.date;
+        }
+
+        /** Maghrib pertama sesudah ijtimak. */
+        function malamPertama(ijtimak, lok) {
+            let iso = isoLokal(ijtimak, lok.tz);
+            for (let i = 0; i < 3; i++, iso = tambahHari(iso, 1)) {
+                const m = maghrib(iso, lok);
+                if (m && m > ijtimak) return iso;
+            }
+            return null;
+        }
+
+        /** Tinggi toposentrik (dengan refraksi) dan elongasi geosentrik bulan saat Maghrib. */
+        function hilalSaatMaghrib(iso, lok) {
+            const m = maghrib(iso, lok);
+            if (!m) return null;
+            const eq = A.Equator('Moon', m, lok.obs, true, true);
+            const tinggi = A.Horizon(m, lok.obs, eq.ra, eq.dec, 'normal').altitude;
+            const elongasi = A.AngleFromSun('Moon', m);
+            return { waktu: m, tinggi, elongasi };
+        }
+
+        function hitungRukyat(now) {
+            const { lalu, depan } = ijtimakTerakhir(now);
+            for (const ijtimak of [lalu, depan]) {
+                const iso = malamPertama(ijtimak, lokasi), sini = iso && hilalSaatMaghrib(iso, lokasi);
+                // Data rukyat tetap ditampilkan sampai sehari sesudah Maghrib-nya.
+                if (ijtimak === depan || (sini && now < +sini.waktu + HARI)) return { ijtimak, sini, lalu, depan };
+            }
+        }
+
+        // ---------------------------------------------------------------
+        // Tampilan
+        // ---------------------------------------------------------------
+        let rukyat = null;
+
+        function tampilRukyat() {
+            rukyat = hitungRukyat(new Date());
+            const { ijtimak, sini } = rukyat;
+            if (!sini) {
+                tulis('ui-rukyat', 'Matahari tidak terbenam di lokasi ini pada hari rukyat.');
+                ['ui-tinggi', 'ui-elong-maghrib'].forEach(i => tulis(i, '--°'));
+                return;
+            }
+            const { tz, zona } = lokasi;
+            tulis('ui-rukyat', '');
+            const b = document.createElement('b');
+            b.textContent = tglPanjang(sini.waktu, tz);
+            el('ui-rukyat').append(b, `, Maghrib ${jamMenit(sini.waktu, tz)} ${zona}. Ijtimak ${fmt(tz, { day: 'numeric', month: 'short' }).format(ijtimak)}, ${jamMenit(ijtimak, tz)} ${zona}.`);
+            tulis('ui-tinggi', angka(sini.tinggi, 1) + '°');
+            tulis('ui-elong-maghrib', angka(sini.elongasi, 1) + '°');
+        }
+
+        let maghribIni = { iso: '', lok: null, waktu: null };
+
+        function tampilTanggal(now) {
+            const { tz, zona } = lokasi, iso = isoLokal(now, tz);
+            tulis('ui-time', `${fmt(tz, { hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' }).format(now).replace(/\./g, ':')} ${zona} · ${now.toISOString().slice(11, 16)} UTC`);
+            tulis('ui-date-masehi', tglPanjang(now, tz));
+
+            const h = hijriah(iso);
+            if (!h) { tulis('ui-date-hijriah', 'Tanggal Hijriah tidak tersedia'); tulis('ui-bulan-arab', ''); tulis('ui-bulan-depan', ''); return; }
+            const [nama, arab] = BULAN_HIJRI[h.bulan];
+            tulis('ui-date-hijriah', `${h.hari} ${nama} ${h.tahun} H${h.perkiraan ? ' (perkiraan)' : ''}`);
+            tulis('ui-bulan-arab', arab);
+
+            // Setelah Maghrib, malam sudah terhitung tanggal Hijriah berikutnya.
+            if (maghribIni.iso !== iso || maghribIni.lok !== lokasi) maghribIni = { iso, lok: lokasi, waktu: maghrib(iso, lokasi) };
+            let info = '';
+            if (maghribIni.waktu && now >= maghribIni.waktu) {
+                const b = hijriah(tambahHari(iso, 1));
+                if (b) info = `Sudah masuk malam ${b.hari} ${BULAN_HIJRI[b.bulan][0]}. `;
+            }
+            if (h.berikut) {
+                const sisa = Math.round((Date.parse(h.berikut.iso) - Date.parse(iso)) / HARI);
+                info += `1 ${BULAN_HIJRI[h.berikut.bulan][0]} ${h.berikut.tahun} H: ${tglPanjang(new Date(h.berikut.iso), 'UTC')} (${sisa === 1 ? 'besok' : sisa + ' hari lagi'}).`;
+            }
+            tulis('ui-bulan-depan', info);
+        }
+
+        /** Titik di bumi yang tepat di bawah benda langit. */
+        function titikBawah(benda, t) {
+            const v = A.RotateVector(A.Rotation_EQJ_EQD(t), A.GeoVector(benda, t, true));
+            const eq = A.EquatorFromVector(v);
+            return [eq.dec, ((eq.ra - A.SiderealTime(t)) * 15 + 540) % 360 - 180];
+        }
+
+        function tampilBulan(now) {
+            const t = A.MakeTime(now);
+            const lalu = now >= rukyat.depan ? rukyat.depan : rukyat.lalu;
+            tulis('ui-moon-age', angka((now - lalu) / HARI, 1));
+            tulis('ui-moon-phase', angka(A.Illumination('Moon', t).phase_fraction * 100, 1));
+            tulis('ui-moon-el', angka(A.AngleFromSun('Moon', t), 1) + '°');
+            if (bumi) {
+                bumi.setMatahari(...titikBawah('Sun', t));
+                bumi.setBulan(...titikBawah('Moon', t));
+            }
+        }
+
+        // ---------------------------------------------------------------
+        // Lokasi pengamat
+        // ---------------------------------------------------------------
+        const pilih = el('lokasi');
+        KOTA.forEach((k, i) => pilih.add(new Option(k.nama, i)));
+        if (navigator.geolocation) pilih.add(new Option('📍 Lokasi saya (GPS)', 'gps'));
+
+        function gantiLokasi(lok) {
+            lokasi = lok;
+            tampilTanggal(new Date());
+            tampilRukyat();
+            if (bumi) bumi.setLokasi(lok.lat, lok.lon);
+        }
+        const simpan = v => { try { localStorage.setItem('pantau-hilal-kota', v); } catch (e) { /* mode privat */ } };
+        let pilihanLama = '0';
+        pilih.addEventListener('change', () => {
+            if (pilih.value !== 'gps') { pilihanLama = pilih.value; simpan(KOTA[pilih.value].nama); gantiLokasi(KOTA[pilih.value]); return; }
+            tulis('ui-rukyat', 'Mencari lokasi Anda...');
+            navigator.geolocation.getCurrentPosition(({ coords: c }) => {
+                const tz = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC';
+                const zona = ({ 'Asia/Jakarta': 'WIB', 'Asia/Pontianak': 'WIB', 'Asia/Makassar': 'WITA', 'Asia/Jayapura': 'WIT' })[tz] || 'waktu setempat';
+                gantiLokasi({ nama: 'Lokasi saya', lat: c.latitude, lon: c.longitude, tz, zona, obs: new A.Observer(c.latitude, c.longitude, 0) });
+            }, () => {
+                pilih.value = pilihanLama;
+                tampilRukyat();
+                tulis('ui-rukyat', 'Lokasi GPS tidak bisa dibaca. Izinkan akses lokasi atau pilih kota.');
+            }, { timeout: 10000, maximumAge: 600000 });
+        });
+        try {
+            const i = KOTA.findIndex(k => k.nama === localStorage.getItem('pantau-hilal-kota'));
+            if (i > 0) { lokasi = KOTA[i]; pilih.value = pilihanLama = String(i); }
+        } catch (e) { /* mode privat */ }
+
+        // ---------------------------------------------------------------
+        // ISS
+        // ---------------------------------------------------------------
+        let issTerakhir = null;
+        async function ambilISS() {
+            if (document.hidden) return;
+            const batal = new AbortController(), timer = setTimeout(() => batal.abort(), 8000);
+            try {
+                const res = await fetch(API_ISS, { signal: batal.signal });
+                if (!res.ok) throw new Error('HTTP ' + res.status);
                 const d = await res.json();
-                
-                uiLat.innerText = `${d.latitude.toFixed(4)}°`;
-                uiLon.innerText = `${d.longitude.toFixed(4)}°`;
-                uiVel.innerHTML = `${Math.round(d.velocity).toLocaleString()} <span class="data-unit">km/h</span>`;
-                uiAlt.innerHTML = `${Math.round(d.altitude).toLocaleString()} <span class="data-unit">km</span>`;
-
-                issTarget.copy(latLonToVec(d.latitude, d.longitude, R_EARTH * ISS_SCALE));
-                
-                if (trailPos.length === 0) issGroup.position.copy(issTarget);
-                
-                trailPos.push(issTarget.clone());
-                if (trailPos.length > 100) trailPos.shift();
-                
-                const arr = new Float32Array(trailPos.length * 3);
-                for(let i=0; i<trailPos.length; i++){
-                    arr[i*3] = trailPos[i].x; arr[i*3+1] = trailPos[i].y; arr[i*3+2] = trailPos[i].z;
-                }
-                trailLine.geometry.setAttribute('position', new THREE.BufferAttribute(arr, 3));
-                
-            } catch (e) { console.warn("ISS API Error"); }
+                issTerakhir = d;
+                tulis('ui-lat', angka(d.latitude, 4) + '°');
+                tulis('ui-lon', angka(d.longitude, 4) + '°');
+                tulis('ui-vel', angka(d.velocity, 0));
+                tulis('ui-alt', angka(d.altitude, 0));
+                el('ui-iss-kabar').hidden = true;
+                if (bumi) bumi.setISS(d.latitude, d.longitude);
+            } catch (e) {
+                el('ui-iss-kabar').hidden = false;
+                tulis('ui-iss-kabar', issTerakhir ? 'Sambungan ISS terputus. Angka di atas data terakhir, sedang dicoba lagi.' : 'Data ISS belum bisa dimuat, sedang dicoba lagi.');
+            } finally { clearTimeout(timer); }
         }
 
-        function updateAstronomy() {
-            const now = new Date();
-            const oneDay = 86400000;
-            
-            const start = new Date(now.getUTCFullYear(), 0, 0);
-            const doy = Math.floor((now - start) / oneDay);
-            const sunDecl = -23.44 * Math.cos((360 / 365.24) * (doy + 10) * Math.PI / 180);
-            const utcH = now.getUTCHours() + now.getUTCMinutes() / 60;
-            let sunLon = 180 - utcH * 15;
-            
-            const sunPos = latLonToVec(sunDecl, sunLon, 250);
-            sunLight.position.copy(sunPos);
-            sunGlow.position.copy(sunPos);
-
-            const KNOWN_NEW = 1704974220000;
-            const LUNAR_CYCLE = 29.530588;
-            let ageDays = ((now.getTime() - KNOWN_NEW) / oneDay) % LUNAR_CYCLE;
-            if (ageDays < 0) ageDays += LUNAR_CYCLE;
-            
-            const elong = (ageDays / LUNAR_CYCLE) * 360;
-            let moonLon = sunLon - elong;
-            const moonDecl = sunDecl + 5.14 * Math.sin((ageDays / LUNAR_CYCLE) * Math.PI * 2);
-            
-            const phase = 0.5 * (1 - Math.cos(elong * Math.PI / 180)) * 100;
-            moon.position.copy(latLonToVec(moonDecl, moonLon, R_MOON_ORBIT));
-            moon.lookAt(0,0,0);
-
-            uiMoonAge.innerHTML = `${ageDays.toFixed(1)} <span class="data-unit">Hr</span>`;
-            uiMoonPhase.innerHTML = `${phase.toFixed(1)} <span class="data-unit">%</span>`;
-            uiMoonEl.innerHTML = `${elong.toFixed(1)}°`;
-
-            let status = 'Bukan Fase Hilal', bg = 'rgba(255,255,255,0.1)', col = '#fff';
-            if (ageDays > 0 && ageDays < 2.5) {
-                if (elong >= 6.4) {
-                    status = 'Terlihat (Kriteria MABIMS)'; bg = 'rgba(0, 255, 136, 0.2)'; col = '#00ff88';
-                } else {
-                    status = 'Belum Terlihat (Elongasi Rendah)'; bg = 'rgba(255, 179, 0, 0.2)'; col = '#ffb300';
-                }
-            } else if (ageDays > 27) {
-                status = 'Fase Bulan Tua'; bg = 'rgba(150, 150, 150, 0.2)'; col = '#aaa';
-            }
-            uiHilalStatus.innerText = status;
-            uiHilalStatus.style.background = bg;
-            uiHilalStatus.style.color = col;
-        }
-
-        function onWindowResize() {
-            camera.aspect = window.innerWidth / window.innerHeight;
-            camera.updateProjectionMatrix();
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            labelRenderer.setSize(window.innerWidth, window.innerHeight);
-        }
-
-        function animate() {
-            requestAnimationFrame(animate);
-            if (!initialized) return;
-
-            if(clouds) clouds.rotation.y += 0.0004;
-
-            if(issGroup) {
-                issGroup.position.lerp(issTarget, 0.05);
-                issGroup.lookAt(0,0,0);
-            }
-
-            updateAstronomy();
-
-            const camLocal = camera.position.clone();
-            labels.forEach(l => {
-                const dot = camLocal.clone().normalize().dot(l.pos.clone().normalize());
-                l.el.style.opacity = dot > 0.25 ? '1' : '0';
+        // ---------------------------------------------------------------
+        // Tab & lipat panel (HP)
+        // ---------------------------------------------------------------
+        const dock = el('dock'), lipat = el('lipat');
+        const setLipat = ya => {
+            dock.classList.toggle('lipat', ya);
+            lipat.setAttribute('aria-expanded', String(!ya));
+            lipat.setAttribute('aria-label', ya ? 'Tampilkan panel' : 'Sembunyikan panel');
+        };
+        ['hilal', 'iss'].forEach(n => el('tab-' + n).addEventListener('click', () => {
+            ['hilal', 'iss'].forEach(m => {
+                el('tab-' + m).setAttribute('aria-selected', String(m === n));
+                el('panel-' + m).classList.toggle('aktif', m === n);
             });
+            setLipat(false);
+        }));
+        lipat.addEventListener('click', () => setLipat(!dock.classList.contains('lipat')));
 
-            controls.update();
-            renderer.render(scene, camera);
-            labelRenderer.render(scene, camera);
+        // ---------------------------------------------------------------
+        // Bumi 3D (dimuat setelah panel tampil)
+        // ---------------------------------------------------------------
+        const ringkas = matchMedia('(max-width: 820px), (max-height: 600px)');
+        const rebah = matchMedia('(max-height: 600px) and (orientation: landscape)');
+
+        /** Area layar yang tidak tertutup judul dan panel. */
+        function areaBebas() {
+            const w = innerWidth, h = innerHeight;
+            const a = { kiri: 0, atas: 0, kanan: w, bawah: h, isi: 0.7 };
+            if (rebah.matches) {
+                if (!dock.classList.contains('lipat')) a.kanan = dock.getBoundingClientRect().left;
+                a.isi = 0.84;
+            } else if (ringkas.matches) {
+                a.atas = el('judul').getBoundingClientRect().bottom;
+                a.bawah = dock.getBoundingClientRect().top;
+                a.isi = 0.9;
+            }
+            return a;
+        }
+        function tataLetak() {
+            const a = areaBebas(), l = el('loader');
+            if (l) { l.style.left = (a.kiri + a.kanan) / 2 + 'px'; l.style.top = (a.atas + a.bawah) / 2 + 'px'; }
+            if (bumi) bumi.atur(a);
+        }
+        let antre = 0;
+        const jadwalTata = () => { cancelAnimationFrame(antre); antre = requestAnimationFrame(tataLetak); };
+        addEventListener('resize', jadwalTata);
+        if (window.ResizeObserver) new ResizeObserver(jadwalTata).observe(dock);
+
+        async function muatBumi() {
+            try {
+                const { buatBumi } = await import('./lib/bumi.js');
+                const hemat = navigator.connection && navigator.connection.saveData;
+                const b = await buatBumi(el('canvas-container'), { ringan: !!hemat || matchMedia('(pointer: coarse)').matches || screen.width < 1100 });
+                bumi = b;
+                b.setLokasi(lokasi.lat, lokasi.lon, true);
+                tataLetak();
+                tampilBulan(new Date());
+                if (issTerakhir) b.setISS(issTerakhir.latitude, issTerakhir.longitude);
+                b.mulai();
+                el('loader').remove();
+                el('canvas-container').classList.add('siap');
+            } catch (e) {
+                console.warn('Bumi 3D gagal dimuat:', e);
+                const ring = document.querySelector('.ring');
+                if (ring) ring.remove();
+                if (el('loader-teks')) tulis('loader-teks', 'Bumi 3D tidak bisa ditampilkan di perangkat ini. Data hilal tetap berjalan.');
+            }
         }
 
-        window.onload = init;
+        // ---------------------------------------------------------------
+        // Mulai
+        // ---------------------------------------------------------------
+        const detik = () => { if (!document.hidden) tampilTanggal(new Date()); };
+        const berkala = () => {
+            if (document.hidden) return;
+            const now = new Date();
+            // Hitungan rukyat cukup diperbarui kalau sudah lewat masanya.
+            if (now >= rukyat.depan || (rukyat.sini && now > +rukyat.sini.waktu + HARI)) tampilRukyat();
+            tampilBulan(now);
+        };
+        tampilTanggal(new Date());
+        tampilRukyat();
+        tampilBulan(new Date());
+        tataLetak();
+        setInterval(detik, 1000);
+        setInterval(berkala, 10000);
+        document.addEventListener('visibilitychange', () => { detik(); berkala(); ambilISS(); });
+
+        const lanjut = () => { muatBumi(); ambilISS(); setInterval(ambilISS, 5000); };
+        if (window.requestIdleCallback) requestIdleCallback(lanjut, { timeout: 800 }); else setTimeout(lanjut, 50);
+    })();
     </script>
 </body>
 </html>
